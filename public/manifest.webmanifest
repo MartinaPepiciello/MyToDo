@@ -1,0 +1,15 @@
+{
+  "name": "My ToDo", "short_name": "My ToDo", "description": "Your tasks, on every device, online or not.",
+  "id": "/", "start_url": "/#/myday", "scope": "/", "display": "standalone",
+  "background_color": "#EAF3EF", "theme_color": "#0E4D3A", "categories": ["productivity"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Add a task", "url": "/#/myday?add=1", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Planned", "url": "/#/planned", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "share_target": { "action": "/", "method": "GET", "params": { "title": "share_title", "text": "share_text", "url": "share_url" } }
+}

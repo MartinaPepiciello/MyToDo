@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>My ToDo</title>
+<meta name="description" content="Your tasks, on every device, online or not.">
+<meta name="theme-color" content="#EAF3EF">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<script>
+  // Before first paint, so dark mode never flashes white.
+  (function () { var a = localStorage.getItem('appearance') || 'system'; document.documentElement.dataset.mode = a === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : a; })();
+</script>
+</head>
+<body><div id="app"></div><script type="module" src="/src/main.tsx"></script></body>
+</html>

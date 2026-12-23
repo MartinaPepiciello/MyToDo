@@ -1,0 +1,17 @@
+// Cloudflare settings: the app in dist/ plus one Durable Object that stores everything. Fits the free plan.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "my-todo",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/mcp", "/mcp/*", "/oauth/*", "/cal/*", "/.well-known/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+  // Errors are kept in the Cloudflare log, but not addresses: calendar and agent links contain private keys.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
+}
