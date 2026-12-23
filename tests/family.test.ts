@@ -17,7 +17,7 @@ test('import a long history and stay quick', async () => {
   for (let i = 0; i < 100; i++) rows.push(`s${i},o${i},,Step ${i},,,`);
   await go(p, 'settings?s=data'); await p.locator('input[type=file]').setInputFiles({ name: 'big.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) });
   await p.getByRole('dialog').getByRole('button', { name: 'Import', exact: true }).click(); await p.getByText(/1,?900 tasks imported/).waitFor(); await go(p, 'home'); await p.getByText('Up to date').waitFor({ timeout: 15000 });
-  for (const v of ['all', 'planned', 'completed', 'calendar', 'myday']) { const t = Date.now(); await go(p, v); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r)))); assert.ok(Date.now() - t < 900, `${v} took ${Date.now() - t} ms`); await shot(p, '30-big-' + v); }
+  for (const v of ['all', 'planned', 'completed', 'calendar', 'myday']) { const t = Date.now(), log = () => process.env.SHOTS && console.log(v, Date.now() - t, 'ms'); await go(p, v); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r)))); log(); assert.ok(Date.now() - t < 900, `${v} took ${Date.now() - t} ms`); await shot(p, '30-big-' + v); }
   await p.locator('#addtask').fill('quick'); const h0 = Date.now(); await p.keyboard.press('Enter'); await p.locator('.main .task', { hasText: 'quick' }).waitFor(); assert.ok(Date.now() - h0 < 500, `adding took ${Date.now() - h0} ms`); await p.getByText('Up to date').waitFor();
   const t = Date.now(), n = await B.open(); await B.signin(n, 'anna'); await n.getByText('Up to date').waitFor({ timeout: 15000 }); assert.ok(Date.now() - t < 12000); assert.match(await n.locator('.srow', { hasText: 'All' }).innerText(), /401/); await n.context().close();
 });
@@ -43,6 +43,13 @@ test('a stranger only gets a sign-in page; an invited person sees an empty app; 
   await go(p, 'settings?s=account'); await p.getByRole('button', { name: 'Create an invitation link' }).click(); await B.signup(x, 'stranger', await p.getByLabel('Invitation link').inputValue()); await go(x, 'all'); await x.getByText('Up to date').waitFor(); assert.deepEqual(await titles(x), []); assert.doesNotMatch(await x.locator('body').innerText(), /Groceries|List 1|anna/);
   await x.context().clearCookies(); await x.reload(); await x.getByText('You were signed out').waitFor(); assert.equal(await x.locator('.side').count(), 0); await x.context().setOffline(true); await x.reload(); await x.getByText('You were signed out').waitFor(); assert.equal(await x.locator('.side').count(), 0);
   await x.context().setOffline(false); await x.reload(); await x.getByLabel('Password', { exact: true }).fill('correct horse'); await x.getByRole('button', { name: 'Sign in' }).click(); await x.locator('.side').waitFor(); await x.context().close();
+});
+test('delete completed tasks after a chosen time', async () => {
+  await go(p, 'settings?s=general'); const pick = p.getByLabel(/Delete completed tasks/); assert.equal(await pick.inputValue(), '0');
+  await pick.selectOption('90'); const ask = p.getByRole('dialog'); await ask.getByText(/completed tasks now/).waitFor(); await shot(p, '51-keep'); await ask.getByRole('button', { name: 'Cancel' }).click(); await until(async () => await pick.inputValue() === '0', 'cancel keeps the old choice');
+  await pick.selectOption('-1'); await ask.locator('input').fill('200'); await ask.getByRole('button', { name: 'Save' }).click(); const n = Number((await ask.getByText(/completed tasks now/).innerText()).match(/\d+/)![0]); assert.ok(n > 100 && n < 1500);
+  await ask.getByRole('button', { name: 'Delete' }).click(); await until(async () => await pick.inputValue() === '200', 'saved'); assert.match(await pick.innerText(), /After 200 days/);
+  const dev = await B.open(); await B.signin(dev, 'anna'); await go(dev, 'settings?s=data'); await dev.getByRole('button', { name: 'Show more' }).waitFor(); await dev.context().close();
 });
 test('settings pages, print and backup', async () => {
   for (const s of ['general', 'lists', 'notifications', 'tags', 'data', 'account', 'help']) { await go(p, 'settings?s=' + s); await shot(p, '40-' + s); }

@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { addDays, validTz, wallAt, wallToMs } from '../shared/dates.ts';
-import { KINDS, complete, inDay, inboxId, inverse, newId, reminderWall, settingsId, type Ctx, type Db, type Ent, type Kind, type Op, type Task } from '../shared/model.ts';
+import { KINDS, complete, inDay, inboxId, inverse, newId, oldDone, reminderWall, remove, settingsId, type Ctx, type Db, type Ent, type Kind, type Op, type Task } from '../shared/model.ts';
 import { memDb } from '../shared/csv.ts';
 import { withDefaults } from '../shared/settings.ts';
 import { newVapid, sendPush, type Vapid } from './push.ts';
@@ -114,6 +114,7 @@ export class Hub extends DurableObject<Env> {
       for (const i of dirty.values()) this.save(i);
     });
     if (dirty.size) { this.poke(touched); if (alarms) this.schedule(); }
+    if (ops.some(o => o?.type === 'settings' && o.f && 'keepDone' in o.f)) this.dropOldDone(uid, now);
     return { refused, changed: [...dirty.keys()] };
   }
   applyOne(uid: string, op: Op, now: number, canList: (id: string) => boolean, dirty: Map<string, Item>, touched: Set<string>): boolean {
@@ -311,7 +312,7 @@ export class Hub extends DurableObject<Env> {
     const now = Date.now(), from = Number(this.meta('alarm') || now), jobs: Promise<unknown>[] = [];
     // Claim this window first so a retry can never send the same reminder twice.
     const due = from <= now ? [...this.fires(Math.max(from, now - DAY), now)] : [];
-    if (now - Number(this.meta('swept') || 0) >= DAY - 6e4) { this.sweep(now); this.setMeta('swept', String(now)); }
+    if (now - Number(this.meta('swept') || 0) >= DAY - 6e4) { for (const u of this.users.keys()) this.dropOldDone(u, now); this.sweep(now); this.setMeta('swept', String(now)); }
     this.schedule(true);
     for (const f of due) {
       const s = this.settings(f.uid), base = { silent: s.silent, vibrate: s.vibrate };
@@ -343,6 +344,12 @@ export class Hub extends DurableObject<Env> {
     let ok = 0;
     await Promise.allSettled(subs.map(async s => { if (await sendPush(v, s, payload, this.origin || 'https://example.com')) ok++; else this.sql.exec('DELETE FROM push WHERE endpoint = ?', s.endpoint); }));
     return ok;
+  }
+  /** The "delete completed tasks" setting. They go to Recently deleted; one that was restored from there gets the full time again. */
+  dropOldDone(uid: string, now: number) {
+    const days = Number(this.settings(uid).keepDone) || 0; if (days <= 0) return;
+    const db = this.db(uid), ops = oldDone(db, uid, days, now).filter(t => (this.items.get(t.id)!.t.del || 0) < now - days * DAY).flatMap(t => remove(db, t.id));
+    if (ops.length) this.apply(uid, ops);
   }
   /** Once a day: permanently drop things deleted over 30 days ago, and files nothing points to. */
   sweep(now: number) {
@@ -490,7 +497,7 @@ export class Hub extends DurableObject<Env> {
       case 'POST shareinfo': return json(this.shareInfo(uid, String(body.list)));
       case 'POST unshare': return json(this.unshare(uid, String(body.list)));
       case 'POST kick': { const who = String(body.uid || uid); if (who !== uid) this.mustOwn(uid, String(body.list)); this.dropMember(String(body.list), who); return json({ ok: 1 }); }
-      case 'GET trash': return json({ items: [...this.items.values()].filter(i => i.f.del && (i.type === 'task' || i.type === 'list') && this.sees(uid, i)).sort((a, b) => b.t.del - a.t.del).slice(0, 500).map(i => ({ ...this.ent(i), at: i.t.del, listName: this.items.get(i.f.list)?.f.name, listGone: !!this.items.get(i.f.list)?.f.del })) });
+      case 'GET trash': return json({ items: [...this.items.values()].filter(i => i.f.del && (i.type === 'task' || i.type === 'list') && this.sees(uid, i)).sort((a, b) => b.t.del - a.t.del).slice(0, 3000).map(i => ({ ...this.ent(i), at: i.t.del, listName: this.items.get(i.f.list)?.f.name, listGone: !!this.items.get(i.f.list)?.f.del })) });
       case 'GET info': { const cal = this.sql.exec('SELECT cal FROM users WHERE id = ?', uid).one().cal; return json({ admin: this.isAdmin(uid), bytes: this.usedBy(uid), cal: cal ? `${url.origin}/cal/${cal}.ics` : null, vapid: (await this.vapid()).pub, devices: this.sql.exec('SELECT label, created FROM push WHERE uid = ?', uid).toArray(), sessions: this.sql.exec('SELECT label, seen, h = ? AS here FROM sessions WHERE uid = ? ORDER BY seen DESC', s.h, uid).toArray() }); }
       case 'POST calreset': this.sql.exec('UPDATE users SET cal = ? WHERE id = ?', secret(16), uid); return json({ ok: 1 });
       case 'POST caloff': this.sql.exec('UPDATE users SET cal = NULL WHERE id = ?', uid); return json({ ok: 1 });

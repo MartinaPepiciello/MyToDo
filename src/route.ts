@@ -9,7 +9,7 @@ export function parse(h = location.hash): Route {
 export let route = parse();
 const set = () => { route = parse(); if (/^(myday|tomorrow|important|planned|due|all|completed|assigned|calendar|list\/|filter\/)/.test(route.view)) { if (local.get('lastView', '') !== route.view) local.set('lastView', route.view); } emit(); };
 addEventListener('hashchange', set); addEventListener('popstate', set);
-export function nav(to: string, replace = false) { const h = '#/' + to; if (h === location.hash) return; if (replace) { history.replaceState(null, '', h); set(); } else location.hash = h; }
+export function nav(to: string, replace = false) { const h = '#/' + to; if (h === location.hash) return; if (replace) { history.replaceState(null, '', h); set(); } else { location.hash = h; set(); } }
 export const go = (view: string) => nav(view);
 /** On a phone the task gets its own page, so the Back button closes it. */
 export function openTask(id: string) { nav(`${route.view}/t/${encodeURIComponent(id)}`, !narrow() || !!route.task); }

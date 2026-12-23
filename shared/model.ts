@@ -249,6 +249,8 @@ export function uncomplete(db: Db, id: string): Op[] {
   if (nx && !nx.done && !nx.del) { ops.push(...remove(db, nx.id)); Object.assign(f, { repeat: t.rep, rep: null, next: null }); }
   return [task(id, f), ...ops];
 }
+/** Completed tasks old enough to delete, with their steps. Only in lists this person owns, so nobody empties someone else's list. */
+export const oldDone = (db: Db, uid: string, days: number, now: number): Task[] => days > 0 ? (db.all('task') as Task[]).filter(t => !t.parent && t.done && !!t.doneAt && t.doneAt < now - days * 864e5 && db.get(t.list)?.owner === uid) : [];
 export const remove = (db: Db, id: string): Op[] => [db.get(id) as Task, ...descendants(db, id)].filter(Boolean).map(t => task(t.id, { del: true }));
 export function move(db: Db, id: string, list: string): Op[] {
   return [task(id, { list, parent: null, section: null, assignee: null }), ...descendants(db, id).map(k => task(k.id, { list, assignee: null }))];

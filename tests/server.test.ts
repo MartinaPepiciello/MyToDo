@@ -84,6 +84,15 @@ test('invitations: a list link brings a new person in once; only the first accou
   assert.equal((await b.call('/api/invite', {})).status, 403); const bt = await tok(b, 'B1'); assert.equal((await new Client().signup('fay', bt)).status, 401); assert.equal((await e.call('/api/join', { token: bt })).body.list, 'B1');
   const s = await tok(a, 'L9'); await a.call('/api/unshare', { list: 'L9' }); assert.equal((await b.call('/api/join', { token: s })).status, 404); assert.equal((await e.sync()).lists.includes('L9'), false);
 });
+test('old completed tasks are deleted after the chosen time, only in your own lists', async () => {
+  const ago = (d: number) => Date.now() - d * 864e5, set = (n: number) => a.sync([{ id: 'settings:' + a.me.id, type: 'settings', f: { keepDone: n } }]);
+  await b.sync([{ id: 'KB', type: 'list', f: { name: 'Bens list' } }]); await a.call('/api/join', { token: (await b.call('/api/share', { list: 'KB' })).body.link.split('/').pop() });
+  await a.sync([task('k1', { title: 'old', list: inbox, done: true, doneAt: ago(40) }), task('k1s', { title: 'step', list: inbox, parent: 'k1', done: true, doneAt: ago(40) }), task('k2', { title: 'recent', list: inbox, done: true, doneAt: ago(20) }), task('k3', { title: 'open', list: inbox }), task('k3s', { title: 'done step', list: inbox, parent: 'k3', done: true, doneAt: ago(90) }), task('kb', { title: 'in bens', list: 'KB', done: true, doneAt: ago(400) })]);
+  const gone = () => ['k1', 'k1s', 'k2', 'k3', 'k3s', 'kb'].filter(i => a.items.get(i)?.del);
+  assert.deepEqual(gone(), []); await set(30); await a.sync(); assert.deepEqual(gone(), ['k1', 'k1s']);
+  await a.sync([task('k1', { del: false }), task('k1s', { del: false })]); await set(29); await a.sync(); assert.deepEqual(gone(), [], 'a restored task stays');
+  await set(7); await a.sync(); assert.deepEqual(gone(), ['k2']); await set(0);
+});
 test('attachments and calendar feed', async () => {
   const data = randomBytes(4_000_000);
   const up = await (await fetch(`${S.url}/api/files?name=caf%C3%A9.bin&type=image/svg%2Bxml`, { method: 'POST', body: data, headers: { Cookie: a.cookie } })).json() as any;

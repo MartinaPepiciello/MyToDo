@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ArrowLeft, Search, X } from 'lucide-preact';
 import type { Task } from '../shared/model.ts';
 import { db, itemsVer, local } from './store.ts';
@@ -10,7 +10,7 @@ import { themeOf, themeStyle } from './themes.tsx';
 
 export function SearchView() {
   const [q, setQ] = useState(route.q.get('q') || ''), inp = useRef<HTMLInputElement>(null), hide = local.get('searchHideDone', false), ver = itemsVer();
-  useEffect(() => { if (!route.task) inp.current?.focus(); }, []);
+  useLayoutEffect(() => { if (!route.task) inp.current?.focus(); }, []); // before the next key press, so fast typing after / is not lost
   const res = useMemo(() => {
     const w = q.trim().toLowerCase().split(/\s+/).filter(Boolean); if (!w.length) return null;
     const has = (s?: string) => !!s && w.every(x => s.toLowerCase().includes(x)), ts = (db().all('task') as Task[]).filter(t => !hide || !t.done).sort((a, b) => Number(!!a.done) - Number(!!b.done) || (b.created || 0) - (a.created || 0));
