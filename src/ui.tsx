@@ -95,8 +95,12 @@ export function Switch({ on, set, label, hint }: { on: boolean; set: (v: boolean
 export function Pick<T extends string | number>({ label, hint, value, options, set }: { label: string; hint?: string; value: T; options: [T, string][]; set: (v: T) => void }) {
   return <label class="set"><span class="grow"><span>{label}</span>{hint && <small>{hint}</small>}</span><select class="field small" value={String(value)} onChange={e => { const v = e.currentTarget.value; set((typeof value === 'number' ? Number(v) : v) as T); }}>{options.map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}</select></label>;
 }
+const LINK = /((?:https?:\/\/|www\.)[^\s<>"]*[^\s<>".,;:!?)\]'’])/gi;
+export const hasLink = (s: string) => s.search(LINK) >= 0;
+/** Text with its web addresses made clickable. */
+export const Linked = ({ text }: { text: string }) => <>{text.split(LINK).map((x, i) => i % 2 ? <a key={i} href={/^www/i.test(x) ? 'https://' + x : x} target="_blank" rel="noopener noreferrer" draggable={false} onClick={e => e.stopPropagation()} onDblClick={e => e.stopPropagation()}>{x}</a> : x)}</>;
 /** Text that saves when you leave it (or press Enter), so half-typed words never sync. */
-export function EditText({ value, save, multi, label, cls = '', placeholder, onEnter, done }: { value: string; save: (v: string) => void; multi?: boolean; label: string; cls?: string; placeholder?: string; onEnter?: () => void; done?: boolean }) {
+export function EditText({ value, save, multi, label, cls = '', placeholder, onEnter, done, escUndo }: { escUndo?: boolean; value: string; save: (v: string) => void; multi?: boolean; label: string; cls?: string; placeholder?: string; onEnter?: () => void; done?: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null), last = useRef(value), dirty = useRef(false), timer = useRef<any>(0), saver = useRef(save);
   if (!dirty.current) saver.current = save;
   const fit = () => { const e = ref.current; if (e) { e.style.height = '0'; e.style.height = e.scrollHeight + 'px'; } };
@@ -104,5 +108,5 @@ export function EditText({ value, save, multi, label, cls = '', placeholder, onE
   useLayoutEffect(() => { const e = ref.current!; if (!dirty.current && e.value !== value) e.value = value; last.current = value; fit(); }, [value]);
   useLayoutEffect(() => { const o = new ResizeObserver(() => fit()); o.observe(ref.current!.parentElement!); addEventListener('pagehide', flush); return () => { o.disconnect(); removeEventListener('pagehide', flush); flush(); }; }, []);
   return <textarea ref={ref} rows={1} class={`edit ${cls} ${done ? 'done' : ''}`} aria-label={label} placeholder={placeholder} defaultValue={value} onInput={() => { dirty.current = true; fit(); clearTimeout(timer.current); if (multi) timer.current = setTimeout(flush, 1500); }} onBlur={flush}
-    onKeyDown={e => { if (e.key === 'Enter' && !multi) { e.preventDefault(); flush(); onEnter ? onEnter() : e.currentTarget.blur(); } if (e.key === 'Escape') { e.stopPropagation(); e.currentTarget.blur(); } }} />;
+    onKeyDown={e => { if (e.key === 'Enter' && !multi) { e.preventDefault(); flush(); onEnter ? onEnter() : e.currentTarget.blur(); } if (e.key === 'Escape') { e.stopPropagation(); if (escUndo) { dirty.current = false; e.currentTarget.value = last.current; } e.currentTarget.blur(); } }} />;
 }

@@ -123,3 +123,5 @@ kbd { font: 500 12px var(--font); color: var(--soft); white-space: nowrap; }
 .phone .cal .vhead { flex-wrap: wrap; } .phone .cal .tools { width: 100%; justify-content: space-between; } .phone kbd { display: none; } .phone .picker kbd { display: inline; }
 .settings .card > .btn { align-self: flex-start; justify-self: start; }
 .lbody .set + .soft { margin-top: 10px; } .lbody .soft + .field { margin-top: 8px; }
+.ttitle a, .read a { color: var(--brand); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; } .done .ttitle a, .read.done a { color: inherit; }
+.lined { min-width: 0; } .tlink { display: flex; align-items: center; min-width: 0; } .tlink .read { flex: 1; min-width: 0; } .tlink .ib { flex: none; width: 30px; height: 32px; color: var(--soft); } .tlink .ib svg { width: 15px; height: 15px; } .dtitle > .tlink { align-items: flex-start; } h1:has(.hedit) { display: flex; align-items: flex-start; } .hedit { flex: 1; min-width: 0; } .hedit .edit { font: inherit; letter-spacing: inherit; color: inherit; line-height: 1.15; padding: 0; border-radius: 4px; } .hedit .edit:focus { background: none; box-shadow: 0 2px 0 var(--acc); }

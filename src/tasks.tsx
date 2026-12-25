@@ -6,7 +6,7 @@ import { S, db, members, settings } from './store.ts';
 import { dueLabel, minutes, wallLabel } from './format.ts';
 import * as A from './actions.ts';
 import { mouseDrag, touchRow } from './dnd.ts';
-import { openMenu, openPop, narrow, promptBox, type Menu } from './ui.tsx';
+import { Linked, openMenu, openPop, narrow, promptBox, type Menu } from './ui.tsx';
 import { DuePicker, TagPicker, TaskPicker, colorMenu } from './pickers.tsx';
 import { openTask, route } from './route.ts';
 import { themeOf, themeStyle } from './themes.tsx';
@@ -82,7 +82,7 @@ export function TaskRow({ t, view, order, still }: { t: Task; view: string; orde
     data-l={SWIPES[c.swipeLeft]?.label} data-r={SWIPES[c.swipeRight]?.label}
     onPointerDown={e => mouseDrag(e, () => rules.current().drag())} onContextMenu={menu}
     onDblClick={() => openTask(id)} onClick={e => { if (e.shiftKey || e.ctrlKey || e.metaKey || picking) select(id, e, order()); else if (narrow() || c.autoDetails) openTask(id); else { ref.current!.focus(); } }}>
-    <div class="slide">{picking ? <span class={`check box ${on ? 'on' : ''}`}><Check /></span> : <CheckCircle t={t} />}<div class="tbody"><div class="ttitle">{t.title}</div><Meta t={t} view={view} /></div>
+    <div class="slide">{picking ? <span class={`check box ${on ? 'on' : ''}`}><Check /></span> : <CheckCircle t={t} />}<div class="tbody"><div class="ttitle">{picking ? t.title : <Linked text={t.title} />}</div><Meta t={t} view={view} /></div>
       {!t.parent && <button type="button" class={`star nodrag ${t.star ? 'on' : ''}`} aria-pressed={!!t.star} aria-label={t.star ? 'Remove importance' : 'Mark as important'} onClick={e => { e.stopPropagation(); A.setStar([id], !t.star); }}><Star /></button>}</div></div>;
 }
 export { MAX_DEPTH, PRIORITIES, depthOf, themeOf, themeStyle };

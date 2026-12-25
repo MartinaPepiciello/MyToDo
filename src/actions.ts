@@ -103,7 +103,9 @@ const lastOrd = () => Math.max(0, ...myLists().map(l => l[ordKey()] ?? 0), ...db
 export function newList(name: string, group?: string | null) { const id = newId(); commit([{ id, type: 'list', f: { name, theme: LIST_THEMES[(myLists().length + 1) % LIST_THEMES.length], created: Date.now(), [ordKey()]: lastOrd(), [grpKey()]: group || null } }], 'List created'); return id; }
 export async function askNewList(group?: string) { const n = await promptBox('New list', '', 'Create', 'List name'); if (n) go('list/' + newList(n, group)); }
 export async function askNewGroup(listId?: string) { const n = await promptBox('New group', '', 'Create', 'Group name'); if (!n) return; const id = newId(); commit([{ id, type: 'group', f: { name: n, order: lastOrd() } }, ...(listId ? [{ id: listId, type: 'list' as const, f: { [grpKey()]: id } }] : [])], 'Group created'); }
-export async function renameList(id: string) { const n = await promptBox('Rename list', db().get(id)!.name, 'Rename', 'List name'); if (n) commit([{ id, type: 'list', f: { name: n } }], 'List renamed'); }
+export async function renameList(id: string) {
+  const title = route.view === 'list/' + id && document.querySelector<HTMLElement>('.vhead .hname'); if (title) return void setTimeout(() => title.click()); // on screen: edit it right there
+  const n = await promptBox('Rename list', db().get(id)!.name, 'Rename', 'List name'); if (n) commit([{ id, type: 'list', f: { name: n } }], 'List renamed'); }
 export const patchList = (id: string, f: Record<string, any>, label = 'List changed') => commit([{ id, type: 'list', f }], label);
 export function dupList(id: string) { const d = duplicateList(db(), id, ctx(), db().get(id)!.name + ' copy'); done(d.ops, 'List duplicated'); go('list/' + d.id); }
 export async function deleteList(id: string) {

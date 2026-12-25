@@ -35,8 +35,8 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   if (e.action === 'done' || e.action === 'snooze') return e.waitUntil(act({ action: e.action, id: d.id, minutes: 10 }));
   if (d.kind === 'quickadd' && e.reply) return e.waitUntil(act({ action: 'add', title: e.reply }).then(quickAdd));
-  const to = '/#/' + (d.kind === 'reminder' ? 'planned/t/' + d.id : d.kind === 'due' ? 'due' : d.kind === 'quickadd' ? 'myday?add=1' : 'myday');
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async cs => { if (cs[0]) { cs[0].postMessage({ go: to.slice(2) }); return cs[0].focus(); } return self.clients.openWindow(to); }));
+  const to = '/#/' + (d.kind === 'reminder' ? 'planned/t/' + d.id : d.kind === 'due' ? 'due' : d.kind === 'quickadd' ? 'myday?add=1' : 'myday?from=reminder');
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async cs => { if (cs[0]) { cs[0].postMessage({ go: to.slice(3) }); return cs[0].focus(); } return self.clients.openWindow(to); }));
 });
 async function send(body) { const r = await fetch('/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }); if (r.status >= 500) throw new Error('server'); }
 async function act(o) {

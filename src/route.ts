@@ -6,6 +6,8 @@ export function parse(h = location.hash): Route {
   const [path, qs] = h.replace(/^#\/?/, '').split('?'), m = path.match(/^(.*?)(?:\/t\/(.+))?$/)!;
   return { view: decodeURIComponent(m[1] || (narrow() ? 'home' : local.get('lastView', 'myday'))), task: m[2] ? decodeURIComponent(m[2]) : null, q: new URLSearchParams(qs) };
 }
+// Installed on a phone, the app always launches at My Day's address; there it should open on the lists instead. Notifications and reloads keep their page.
+if (location.hash === '#/myday' && narrow() && (matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone) && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming)?.type === 'navigate') history.replaceState(null, '', '#/');
 export let route = parse();
 const set = () => { route = parse(); if (/^(myday|tomorrow|important|planned|due|all|completed|assigned|calendar|list\/|filter\/)/.test(route.view)) { if (local.get('lastView', '') !== route.view) local.set('lastView', route.view); } emit(); };
 addEventListener('hashchange', set); addEventListener('popstate', set);

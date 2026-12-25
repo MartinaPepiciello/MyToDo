@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { S, api, deriveKey, load, local, sync, type Me } from './store.ts';
-import { oops, toast } from './ui.tsx';
+import { narrow, oops, toast } from './ui.tsx';
 import { copyText } from './share.tsx';
 import { nav } from './route.ts';
 
@@ -33,7 +33,7 @@ export function Gate({ invite, setup }: { invite?: string; setup?: string }) {
   const [st, setSt] = useState<'load' | 'off' | { bad?: boolean }>('load');
   const check = async () => { setSt('load'); try { const h = await api('hello'); if (h.me) return void load(h.me); const i = invite ? await api('invite/' + invite) : null; setSt({ bad: i && !i.ok }); } catch { setSt('off'); } };
   useEffect(() => { void check(); }, [invite]);
-  return <Frame>{st === 'load' ? <p class="soft">Loading…</p> : st === 'off' ? <><p>You are offline. Connect once to sign in; after that the app works without a connection.</p><button class="btn primary" onClick={() => void check()}>Try again</button></> : <>{st.bad ? <p class="err">This invitation link no longer works. Ask for a new one.</p> : invite && <p class="soft">You are invited to My ToDo. Create an account, or sign in if you have one.</p>}<AuthForm key={String(!!invite && !st.bad)} invite={st.bad ? undefined : invite} setup={setup} onIn={(me, joined) => { if (joined !== undefined) nav(joined ? 'list/' + joined : 'myday', true); void load(me); }} /></>}</Frame>;
+  return <Frame>{st === 'load' ? <p class="soft">Loading…</p> : st === 'off' ? <><p>You are offline. Connect once to sign in; after that the app works without a connection.</p><button class="btn primary" onClick={() => void check()}>Try again</button></> : <>{st.bad ? <p class="err">This invitation link no longer works. Ask for a new one.</p> : invite && <p class="soft">You are invited to My ToDo. Create an account, or sign in if you have one.</p>}<AuthForm key={String(!!invite && !st.bad)} invite={st.bad ? undefined : invite} setup={setup} onIn={(me, joined) => { if (joined !== undefined) nav(joined ? 'list/' + joined : narrow() ? '' : 'myday', true); void load(me); }} /></>}</Frame>;
 }
 /** This device was signed out from elsewhere: its tasks stay hidden until the same person signs in again. */
 export const Locked = () => <Frame><p class="soft">You were signed out. Sign in to see your tasks. Changes made here that had not synced yet are kept.</p><AuthForm name0={S.me!.user} onIn={m => { local.set('locked', false); void load(m); }} /></Frame>;

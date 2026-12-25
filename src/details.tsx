@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { AlarmClock, ArrowLeft, Bell, Calendar, CalendarRange, ChevronDown, Flag, FolderKanban, Gauge, Link2, MoreHorizontal, PanelRightClose, Palette, Paperclip, Play, Plus, Repeat as RepeatI, Square, Star, Sun, Sunrise, Tag, Timer, Trash2, UserRound, Workflow, X } from 'lucide-preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { AlarmClock, ArrowLeft, Bell, Calendar, CalendarRange, ChevronDown, Flag, FolderKanban, Gauge, Link2, MoreHorizontal, PanelRightClose, Palette, Paperclip, Pencil, Play, Plus, Repeat as RepeatI, Square, Star, Sun, Sunrise, Tag, Timer, Trash2, UserRound, Workflow, X } from 'lucide-preact';
 import { addDays } from '../shared/dates.ts';
 import { MAX_DEPTH, depthOf, progressOf, stepCount, trackedMs, type Reminder, type Task } from '../shared/model.ts';
 import { S, api, db, local, members, settings, uid, useStore } from './store.ts';
 import { bytes, dateTime, dayLabel, dueLabel, minutes, reminderLabel, repeatLabel } from './format.ts';
 import * as A from './actions.ts';
-import { EditText, IconBtn, openMenu, openPop, oops, toast, narrow, type Icon } from './ui.tsx';
+import { EditText, IconBtn, Linked, hasLink, openMenu, openPop, oops, toast, narrow, type Icon } from './ui.tsx';
 import { DatePicker, DuePicker, ReminderPicker, RepeatPicker, TagPicker, TaskPicker, colorMenu } from './pickers.tsx';
 import { Avatar, CheckCircle, T, priorityMenu, taskMenu } from './tasks.tsx';
 import { mouseDrag, touchRow } from './dnd.ts';
@@ -14,8 +14,13 @@ import { closeTask, openTask } from './route.ts';
 function Field({ icon: I, label, value, onClick, clear, cls, children }: { icon: Icon; label: string; value?: any; onClick: (e: HTMLElement) => void; clear?: () => void; cls?: string; children?: any }) {
   return <div class={`fld ${value ? 'set' : ''} ${cls || ''}`}><button type="button" class="fmain" aria-label={value ? `${label}: ${typeof value === 'string' ? value : ''}` : label} onClick={e => onClick(e.currentTarget)}><I /><span class="grow">{value || label}{children}</span></button>{value && clear && <button type="button" class="ib" aria-label={`Remove: ${label}`} onClick={clear}><X /></button>}</div>;
 }
-/** Note text with its links made clickable. */
-const Linked = ({ text }: { text: string }) => <>{text.split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]'’])/g).map((x, i) => i % 2 ? <a key={i} href={x} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>{x}</a> : x)}</>;
+/** A title you can edit. When it holds a link, it shows the link until you click the text around it. */
+function TitleText({ value, cls = '', ...p }: { value: string; save: (v: string) => void; label: string; cls?: string; done?: boolean; onEnter?: () => void }) {
+  const [edit, setEdit] = useState(false), box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const a = box.current?.querySelector('textarea'); if (edit && a && document.activeElement !== a) { a.focus(); a.setSelectionRange(a.value.length, a.value.length); } }, [edit]);
+  if (!edit && hasLink(value)) return <div key="read" class="tlink"><div class={`edit read ${cls} ${p.done ? 'done' : ''}`} role="textbox" tabIndex={0} aria-label={p.label} title="Click the text to edit" onClick={() => { if (!getSelection()?.toString()) setEdit(true); }} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); setEdit(true); } }}><Linked text={value} /></div><IconBtn icon={Pencil} label={`Edit ${p.label.toLowerCase()}`} onClick={() => setEdit(true)} /></div>;
+  return <div key="edit" class="lined" ref={box} onFocusIn={() => setEdit(true)} onFocusOut={() => setTimeout(() => setEdit(false))}><EditText value={value} cls={cls} {...p} /></div>;
+}
 function Note({ t }: { t: Task }) {
   const [edit, setEdit] = useState(false), box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (edit) { const a = box.current!.querySelector('textarea')!; a.focus(); a.setSelectionRange(a.value.length, a.value.length); } }, [edit]);
@@ -28,7 +33,7 @@ function Step({ s, depth }: { s: Task; depth: number }) {
   const at = () => ref.current!;
   const menu = (e: HTMLElement | { x: number; y: number }) => openMenu(e, [depth < MAX_DEPTH && { label: 'Add a step inside', icon: Plus, onClick: () => setAdding(true) }, { label: 'Open details', icon: PanelRightClose, onClick: () => openTask(s.id) }, { label: 'Remind me', icon: Bell, onClick: () => { openPop(at(), c => <ReminderPicker t={s} close={c} add={r => A.patch(s.id, { reminders: [...(s.reminders || []), r] }, 'Reminder added')} />, 'Remind me'); } }, '-', ...taskMenu([s.id], at)], s.title);
   return <><div ref={ref} class={`step ${s.done ? 'done' : ''}`} data-drop="step" data-id={s.id} style={{ paddingInlineStart: (depth - 1) * 22 + 'px' }} onPointerDown={e => { if ((e.target as HTMLElement).closest('.grip')) mouseDrag(e, drag); }} onContextMenu={e => { if (settings().contextMenus && !(e.target as HTMLElement).closest('textarea')) { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }); } }}>
-    <span class="grip" aria-hidden="true" /><CheckCircle t={s} small /><div class="grow"><EditText label="Step" value={s.title} done={s.done} save={v => A.patch(s.id, { title: v }, 'Step renamed')} onEnter={() => document.getElementById('addstep')?.focus()} />{(s.due || s.reminders?.length) && <div class="meta">{s.due && <span class={!s.done && s.due < S.today ? 'late' : ''}><Calendar />{dueLabel(s)}</span>}{!!s.reminders?.length && <span><AlarmClock />{reminderLabel(s, s.reminders[0])}</span>}</div>}</div>
+    <span class="grip" aria-hidden="true" /><CheckCircle t={s} small /><div class="grow"><TitleText label="Step" value={s.title} done={s.done} save={v => A.patch(s.id, { title: v }, 'Step renamed')} onEnter={() => document.getElementById('addstep')?.focus()} />{(s.due || s.reminders?.length) && <div class="meta">{s.due && <span class={!s.done && s.due < S.today ? 'late' : ''}><Calendar />{dueLabel(s)}</span>}{!!s.reminders?.length && <span><AlarmClock />{reminderLabel(s, s.reminders[0])}</span>}</div>}</div>
     <IconBtn icon={MoreHorizontal} label={`More for step: ${s.title}`} onClick={(e: any) => menu(e.currentTarget)} /><IconBtn icon={X} label={`Delete step: ${s.title}`} onClick={() => void A.del([s.id])} /></div>
     {kids.map(k => <Step key={k.id} s={k} depth={depth + 1} />)}{adding && <AddStep parent={s.id} depth={depth + 1} auto done={() => setAdding(false)} />}</>;
 }
@@ -67,7 +72,7 @@ export function Details({ id }: { id: string }) {
     {more && <Field icon={icon} label={label} onClick={e => { openPop(e, c => <TaskPicker hint={hint} close={c} skip={x => x.id === id || !!t[key]?.includes(x.id) || (key === 'blockedBy' && !!x.blockedBy?.includes(id))} pick={x => set({ [key]: [...(t[key] || []), x] }, label)} />, label); }} />}</>;
   return <div class="details" aria-label="Task details">
     <div class="dbar" ref={head}>{narrow() ? <IconBtn icon={ArrowLeft} label="Back" onClick={closeTask} /> : null}<button type="button" class="crumb grow" onClick={() => parent ? openTask(parent.id) : closeTask()}>{parent ? <>‹ {parent.title}</> : <>{l?.emoji} {l?.name}</>}</button><IconBtn icon={MoreHorizontal} label="More actions" onClick={(e: any) => { const el = e.currentTarget; openMenu(el, taskMenu([id], () => el)); }} />{!narrow() && <IconBtn icon={PanelRightClose} label="Hide details" onClick={closeTask} />}</div>
-    <section class="card"><div class="dtitle"><CheckCircle t={t} /><EditText key={id} label="Task title" cls="big" value={t.title} done={t.done} save={v => set({ title: v }, 'Task renamed')} />{!t.parent && <button type="button" class={`star ${t.star ? 'on' : ''}`} aria-pressed={!!t.star} aria-label={t.star ? 'Remove importance' : 'Mark as important'} onClick={() => A.setStar([id], !t.star)}><Star /></button>}</div>
+    <section class="card"><div class="dtitle"><CheckCircle t={t} /><TitleText key={id} label="Task title" cls="big" value={t.title} done={t.done} save={v => set({ title: v }, 'Task renamed')} />{!t.parent && <button type="button" class={`star ${t.star ? 'on' : ''}`} aria-pressed={!!t.star} aria-label={t.star ? 'Remove importance' : 'Mark as important'} onClick={() => A.setStar([id], !t.star)}><Star /></button>}</div>
       {pr != null && sc.total > 0 && !t.done && <div class="prog" title={`${pr}% done`}><i style={{ width: pr + '%' }} /></div>}
       {kids.map(k => <Step key={k.id} s={k} depth={1} />)}{depth < MAX_DEPTH && <AddStep key={'a' + id} parent={id} depth={1} first={!kids.length} />}</section>
     {t.repeat && t.due && t.due < S.today && !t.done && <section class="card callout"><b>Clean up missed dates</b><p>This was due {dayLabel(t.due).toLowerCase()}. Jump to the next date without completing it?</p><button class="btn primary" onClick={() => A.skipTo(id, 'current')}>Skip to current task</button></section>}

@@ -58,4 +58,21 @@ test('sections, board, filter saved as smart list, search, list deletion', async
   await go(p, 'all'); await p.locator('.main .task').first().click(); await p.keyboard.press('/'); await p.keyboard.type('deep'); assert.equal(await p.locator('.searchbox input').inputValue(), 'deep'); await p.locator('.tgroup', { hasText: 'Steps' }).getByText('deep').first().waitFor();
   await go(p, 'myday'); await p.locator('.srow', { hasText: 'Keys' }).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Delete list' }).click(); await p.getByRole('dialog').getByRole('button', { name: 'Delete' }).click(); await until(async () => await q.locator('.srow', { hasText: 'Keys' }).count() === 0, 'list gone on the other device');
 });
+test('links in titles and steps open; the text around them edits', async () => {
+  await newList('Links'); await add('read https://example.com/a?b=1, then www.example.org'); const r = row('read'), links = r.locator('.ttitle a');
+  assert.deepEqual(await links.evaluateAll(a => a.map(x => [x.textContent, (x as HTMLAnchorElement).href])), [['https://example.com/a?b=1', 'https://example.com/a?b=1'], ['www.example.org', 'https://www.example.org/']]);
+  await p.context().route('https://example.com/**', x => x.fulfill({ body: 'opened' }));
+  const [tab] = await Promise.all([p.context().waitForEvent('page'), links.first().click()]); assert.match(tab.url(), /example\.com\/a/); await tab.close(); assert.equal(await p.locator('.details').count(), 0, 'a link does not open the task');
+  await r.locator('.ttitle').click({ position: { x: 5, y: 8 } }); const d = p.locator('.details'); assert.equal(await d.locator('.dtitle a').count(), 2);
+  await p.locator('#addstep').fill('step https://example.com/s'); await p.keyboard.press('Enter'); const [tab2] = await Promise.all([p.context().waitForEvent('page'), d.locator('.step a').click()]); await tab2.close();
+  await d.locator('.dtitle .read').click({ position: { x: 8, y: 14 } }); assert.equal(await p.evaluate(() => document.activeElement?.tagName), 'TEXTAREA'); await p.keyboard.press('End'); await p.keyboard.type(' now'); await p.keyboard.press('Enter');
+  await d.locator('.dtitle a').first().waitFor(); assert.match((await titles(p))[0], /example\.org now$/); if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/70-links.png' }); await p.keyboard.press('Escape');
+});
+test('a list is renamed in its own title', async () => {
+  const h = p.locator('.vhead h1'), dialogs = () => p.getByRole('dialog').count(); await p.getByRole('button', { name: 'Links', exact: true }).click(); assert.equal(await dialogs(), 0);
+  await h.locator('textarea').fill('Reading'); if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/71-rename.png' }); await p.keyboard.press('Enter'); await h.getByRole('button', { name: 'Reading' }).waitFor(); await q.locator('.srow', { hasText: 'Reading' }).waitFor();
+  await h.getByRole('button', { name: 'Reading' }).click(); await h.locator('textarea').fill('Oops'); await p.keyboard.press('Escape'); await h.getByRole('button', { name: 'Reading' }).waitFor();
+  await p.getByLabel('List options').click(); await p.getByRole('menuitem', { name: 'Rename list' }).click(); await p.waitForTimeout(150); await h.locator('textarea').fill('Later'); await p.locator('#addtask').click(); await h.getByRole('button', { name: 'Later' }).waitFor(); assert.equal(await dialogs(), 0);
+  await p.locator('.srow', { hasText: 'Alpha' }).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Rename list' }).click(); await p.getByRole('dialog').getByLabel('List name').waitFor(); await p.keyboard.press('Escape');
+});
 test('no errors in the page', () => assert.deepEqual(B.errors, []));
